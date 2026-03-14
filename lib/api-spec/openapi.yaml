@@ -1,22 +1,41 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: CoreInventory API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication operations
+  - name: products
+    description: Product management
+  - name: warehouses
+    description: Warehouse management
+  - name: locations
+    description: Location management
+  - name: receipts
+    description: Incoming stock receipts
+  - name: deliveries
+    description: Outgoing delivery orders
+  - name: transfers
+    description: Internal transfers
+  - name: adjustments
+    description: Inventory adjustments
+  - name: stock
+    description: Stock overview
+  - name: moves
+    description: Stock movement history
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,7 +43,915 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/signup:
+    post:
+      operationId: signup
+      tags: [auth]
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignupRequest"
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/forgot-password:
+    post:
+      operationId: forgotPassword
+      tags: [auth]
+      summary: Request password reset OTP
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgotPasswordRequest"
+      responses:
+        "200":
+          description: OTP sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForgotPasswordResponse"
+
+  /auth/reset-password:
+    post:
+      operationId: resetPassword
+      tags: [auth]
+      summary: Reset password with OTP
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+      responses:
+        "200":
+          description: Password reset successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /dashboard:
+    get:
+      operationId: getDashboard
+      tags: [health]
+      summary: Get dashboard metrics
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: warehouseId
+          schema:
+            type: integer
+        - in: query
+          name: docType
+          schema:
+            type: string
+            enum: [receipts, deliveries, transfers, adjustments]
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [draft, waiting, ready, done, cancelled]
+        - in: query
+          name: category
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Dashboard data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardData"
+
+  /products:
+    get:
+      operationId: getProducts
+      tags: [products]
+      summary: List all products
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: search
+          schema:
+            type: string
+        - in: query
+          name: category
+          schema:
+            type: string
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: List of products
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductListResponse"
+    post:
+      operationId: createProduct
+      tags: [products]
+      summary: Create a product
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductInput"
+      responses:
+        "201":
+          description: Created product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+
+  /products/{id}:
+    get:
+      operationId: getProduct
+      tags: [products]
+      summary: Get a product by ID
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+    put:
+      operationId: updateProduct
+      tags: [products]
+      summary: Update a product
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductInput"
+      responses:
+        "200":
+          description: Updated product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+    delete:
+      operationId: deleteProduct
+      tags: [products]
+      summary: Delete a product
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /warehouses:
+    get:
+      operationId: getWarehouses
+      tags: [warehouses]
+      summary: List warehouses
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: List of warehouses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Warehouse"
+    post:
+      operationId: createWarehouse
+      tags: [warehouses]
+      summary: Create a warehouse
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WarehouseInput"
+      responses:
+        "201":
+          description: Created warehouse
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+
+  /warehouses/{id}:
+    put:
+      operationId: updateWarehouse
+      tags: [warehouses]
+      summary: Update a warehouse
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WarehouseInput"
+      responses:
+        "200":
+          description: Updated warehouse
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+    delete:
+      operationId: deleteWarehouse
+      tags: [warehouses]
+      summary: Delete a warehouse
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /locations:
+    get:
+      operationId: getLocations
+      tags: [locations]
+      summary: List locations
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: warehouseId
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of locations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Location"
+    post:
+      operationId: createLocation
+      tags: [locations]
+      summary: Create a location
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LocationInput"
+      responses:
+        "201":
+          description: Created location
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Location"
+
+  /locations/{id}:
+    put:
+      operationId: updateLocation
+      tags: [locations]
+      summary: Update a location
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LocationInput"
+      responses:
+        "200":
+          description: Updated location
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Location"
+    delete:
+      operationId: deleteLocation
+      tags: [locations]
+      summary: Delete a location
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /receipts:
+    get:
+      operationId: getReceipts
+      tags: [receipts]
+      summary: List receipts
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [draft, waiting, ready, done, cancelled]
+        - in: query
+          name: warehouseId
+          schema:
+            type: integer
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: List of receipts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceiptListResponse"
+    post:
+      operationId: createReceipt
+      tags: [receipts]
+      summary: Create a receipt
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReceiptInput"
+      responses:
+        "201":
+          description: Created receipt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Receipt"
+
+  /receipts/{id}:
+    get:
+      operationId: getReceipt
+      tags: [receipts]
+      summary: Get a receipt
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Receipt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Receipt"
+    put:
+      operationId: updateReceipt
+      tags: [receipts]
+      summary: Update a receipt
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReceiptInput"
+      responses:
+        "200":
+          description: Updated receipt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Receipt"
+
+  /receipts/{id}/validate:
+    post:
+      operationId: validateReceipt
+      tags: [receipts]
+      summary: Validate a receipt (increases stock)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Receipt validated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Receipt"
+
+  /deliveries:
+    get:
+      operationId: getDeliveries
+      tags: [deliveries]
+      summary: List delivery orders
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [draft, waiting, ready, done, cancelled]
+        - in: query
+          name: warehouseId
+          schema:
+            type: integer
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: List of deliveries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryListResponse"
+    post:
+      operationId: createDelivery
+      tags: [deliveries]
+      summary: Create a delivery order
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryInput"
+      responses:
+        "201":
+          description: Created delivery
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Delivery"
+
+  /deliveries/{id}:
+    get:
+      operationId: getDelivery
+      tags: [deliveries]
+      summary: Get a delivery order
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Delivery
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Delivery"
+    put:
+      operationId: updateDelivery
+      tags: [deliveries]
+      summary: Update a delivery order
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryInput"
+      responses:
+        "200":
+          description: Updated delivery
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Delivery"
+
+  /deliveries/{id}/validate:
+    post:
+      operationId: validateDelivery
+      tags: [deliveries]
+      summary: Validate a delivery (decreases stock)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Delivery validated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Delivery"
+
+  /transfers:
+    get:
+      operationId: getTransfers
+      tags: [transfers]
+      summary: List internal transfers
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [draft, waiting, ready, done, cancelled]
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: List of transfers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferListResponse"
+    post:
+      operationId: createTransfer
+      tags: [transfers]
+      summary: Create an internal transfer
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransferInput"
+      responses:
+        "201":
+          description: Created transfer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transfer"
+
+  /transfers/{id}:
+    get:
+      operationId: getTransfer
+      tags: [transfers]
+      summary: Get a transfer
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Transfer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transfer"
+
+  /transfers/{id}/validate:
+    post:
+      operationId: validateTransfer
+      tags: [transfers]
+      summary: Validate a transfer (moves stock between locations)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Transfer validated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transfer"
+
+  /adjustments:
+    get:
+      operationId: getAdjustments
+      tags: [adjustments]
+      summary: List inventory adjustments
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: List of adjustments
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentListResponse"
+    post:
+      operationId: createAdjustment
+      tags: [adjustments]
+      summary: Create an inventory adjustment
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdjustmentInput"
+      responses:
+        "201":
+          description: Created adjustment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Adjustment"
+
+  /adjustments/{id}:
+    get:
+      operationId: getAdjustment
+      tags: [adjustments]
+      summary: Get an adjustment
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Adjustment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Adjustment"
+
+  /stock:
+    get:
+      operationId: getStock
+      tags: [stock]
+      summary: Get stock overview
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: productId
+          schema:
+            type: integer
+        - in: query
+          name: locationId
+          schema:
+            type: integer
+        - in: query
+          name: warehouseId
+          schema:
+            type: integer
+        - in: query
+          name: lowStock
+          schema:
+            type: boolean
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 50
+      responses:
+        "200":
+          description: Stock overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockListResponse"
+
+  /moves:
+    get:
+      operationId: getMoves
+      tags: [moves]
+      summary: Get stock movement history
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: productId
+          schema:
+            type: integer
+        - in: query
+          name: operationType
+          schema:
+            type: string
+            enum: [receipt, delivery, transfer, adjustment]
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 50
+      responses:
+        "200":
+          description: Move history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MoveListResponse"
+
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
   schemas:
     HealthStatus:
       type: object
@@ -34,3 +961,751 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        errors:
+          type: array
+          items:
+            type: string
+      required:
+        - message
+
+    MessageResponse:
+      type: object
+      properties:
+        message:
+          type: string
+      required:
+        - message
+
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        loginId:
+          type: string
+        email:
+          type: string
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - loginId
+        - email
+
+    SignupRequest:
+      type: object
+      properties:
+        loginId:
+          type: string
+          minLength: 6
+          maxLength: 12
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        password:
+          type: string
+          minLength: 8
+      required:
+        - loginId
+        - email
+        - password
+
+    LoginRequest:
+      type: object
+      properties:
+        loginId:
+          type: string
+        password:
+          type: string
+      required:
+        - loginId
+        - password
+
+    AuthResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        user:
+          $ref: "#/components/schemas/User"
+      required:
+        - token
+        - user
+
+    ForgotPasswordRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+      required:
+        - email
+
+    ForgotPasswordResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        otp:
+          type: string
+          description: Simulated OTP (returned in dev mode)
+      required:
+        - message
+
+    ResetPasswordRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        otp:
+          type: string
+        newPassword:
+          type: string
+          minLength: 8
+      required:
+        - email
+        - otp
+        - newPassword
+
+    Product:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        sku:
+          type: string
+        category:
+          type: string
+        unitOfMeasure:
+          type: string
+        description:
+          type: string
+          nullable: true
+        lowStockThreshold:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - sku
+        - category
+        - unitOfMeasure
+        - lowStockThreshold
+        - createdAt
+
+    ProductInput:
+      type: object
+      properties:
+        name:
+          type: string
+        sku:
+          type: string
+        category:
+          type: string
+        unitOfMeasure:
+          type: string
+        description:
+          type: string
+          nullable: true
+        lowStockThreshold:
+          type: integer
+          default: 10
+      required:
+        - name
+        - sku
+        - category
+        - unitOfMeasure
+
+    ProductListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Product"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+      required:
+        - data
+        - total
+        - page
+        - limit
+
+    Warehouse:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        address:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - createdAt
+
+    WarehouseInput:
+      type: object
+      properties:
+        name:
+          type: string
+        address:
+          type: string
+          nullable: true
+      required:
+        - name
+
+    Location:
+      type: object
+      properties:
+        id:
+          type: integer
+        warehouseId:
+          type: integer
+        warehouseName:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          enum: [rack, shelf, dispatch, production]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - warehouseId
+        - warehouseName
+        - name
+        - type
+        - createdAt
+
+    LocationInput:
+      type: object
+      properties:
+        warehouseId:
+          type: integer
+        name:
+          type: string
+        type:
+          type: string
+          enum: [rack, shelf, dispatch, production]
+      required:
+        - warehouseId
+        - name
+        - type
+
+    OperationItem:
+      type: object
+      properties:
+        productId:
+          type: integer
+        productName:
+          type: string
+        sku:
+          type: string
+        quantity:
+          type: number
+        unitOfMeasure:
+          type: string
+      required:
+        - productId
+        - quantity
+
+    OperationItemInput:
+      type: object
+      properties:
+        productId:
+          type: integer
+        quantity:
+          type: number
+      required:
+        - productId
+        - quantity
+
+    Receipt:
+      type: object
+      properties:
+        id:
+          type: integer
+        reference:
+          type: string
+        supplier:
+          type: string
+        destinationLocationId:
+          type: integer
+        destinationLocationName:
+          type: string
+        status:
+          type: string
+          enum: [draft, waiting, ready, done, cancelled]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperationItem"
+        notes:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - reference
+        - supplier
+        - destinationLocationId
+        - status
+        - items
+        - createdAt
+
+    ReceiptInput:
+      type: object
+      properties:
+        supplier:
+          type: string
+        destinationLocationId:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperationItemInput"
+        notes:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [draft, waiting, ready, done, cancelled]
+      required:
+        - supplier
+        - destinationLocationId
+        - items
+
+    ReceiptListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Receipt"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+      required:
+        - data
+        - total
+        - page
+        - limit
+
+    Delivery:
+      type: object
+      properties:
+        id:
+          type: integer
+        reference:
+          type: string
+        customer:
+          type: string
+        sourceLocationId:
+          type: integer
+        sourceLocationName:
+          type: string
+        status:
+          type: string
+          enum: [draft, waiting, ready, done, cancelled]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperationItem"
+        notes:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - reference
+        - customer
+        - sourceLocationId
+        - status
+        - items
+        - createdAt
+
+    DeliveryInput:
+      type: object
+      properties:
+        customer:
+          type: string
+        sourceLocationId:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperationItemInput"
+        notes:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [draft, waiting, ready, done, cancelled]
+      required:
+        - customer
+        - sourceLocationId
+        - items
+
+    DeliveryListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Delivery"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+      required:
+        - data
+        - total
+        - page
+        - limit
+
+    Transfer:
+      type: object
+      properties:
+        id:
+          type: integer
+        reference:
+          type: string
+        fromLocationId:
+          type: integer
+        fromLocationName:
+          type: string
+        toLocationId:
+          type: integer
+        toLocationName:
+          type: string
+        status:
+          type: string
+          enum: [draft, waiting, ready, done, cancelled]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperationItem"
+        notes:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - reference
+        - fromLocationId
+        - toLocationId
+        - status
+        - items
+        - createdAt
+
+    TransferInput:
+      type: object
+      properties:
+        fromLocationId:
+          type: integer
+        toLocationId:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperationItemInput"
+        notes:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [draft, waiting, ready, done, cancelled]
+      required:
+        - fromLocationId
+        - toLocationId
+        - items
+
+    TransferListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Transfer"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+      required:
+        - data
+        - total
+        - page
+        - limit
+
+    Adjustment:
+      type: object
+      properties:
+        id:
+          type: integer
+        reference:
+          type: string
+        productId:
+          type: integer
+        productName:
+          type: string
+        sku:
+          type: string
+        locationId:
+          type: integer
+        locationName:
+          type: string
+        previousQuantity:
+          type: number
+        newQuantity:
+          type: number
+        difference:
+          type: number
+        reason:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - reference
+        - productId
+        - locationId
+        - previousQuantity
+        - newQuantity
+        - difference
+        - createdAt
+
+    AdjustmentInput:
+      type: object
+      properties:
+        productId:
+          type: integer
+        locationId:
+          type: integer
+        newQuantity:
+          type: number
+        reason:
+          type: string
+          nullable: true
+      required:
+        - productId
+        - locationId
+        - newQuantity
+
+    AdjustmentListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Adjustment"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+      required:
+        - data
+        - total
+        - page
+        - limit
+
+    StockItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        productName:
+          type: string
+        sku:
+          type: string
+        category:
+          type: string
+        unitOfMeasure:
+          type: string
+        locationId:
+          type: integer
+        locationName:
+          type: string
+        warehouseId:
+          type: integer
+        warehouseName:
+          type: string
+        quantity:
+          type: number
+        lowStockThreshold:
+          type: integer
+        isLowStock:
+          type: boolean
+      required:
+        - id
+        - productId
+        - productName
+        - sku
+        - category
+        - unitOfMeasure
+        - locationId
+        - locationName
+        - warehouseId
+        - warehouseName
+        - quantity
+        - lowStockThreshold
+        - isLowStock
+
+    StockListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockItem"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+      required:
+        - data
+        - total
+        - page
+        - limit
+
+    StockMove:
+      type: object
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        productName:
+          type: string
+        sku:
+          type: string
+        fromLocationId:
+          type: integer
+          nullable: true
+        fromLocationName:
+          type: string
+          nullable: true
+        toLocationId:
+          type: integer
+          nullable: true
+        toLocationName:
+          type: string
+          nullable: true
+        quantity:
+          type: number
+        operationType:
+          type: string
+          enum: [receipt, delivery, transfer, adjustment]
+        referenceId:
+          type: integer
+          nullable: true
+        reference:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - productId
+        - productName
+        - sku
+        - quantity
+        - operationType
+        - createdAt
+
+    MoveListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockMove"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+      required:
+        - data
+        - total
+        - page
+        - limit
+
+    DashboardData:
+      type: object
+      properties:
+        totalProducts:
+          type: integer
+        lowStockItems:
+          type: integer
+        pendingReceipts:
+          type: integer
+        pendingDeliveries:
+          type: integer
+        internalTransfers:
+          type: integer
+        recentMoves:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockMove"
+        lowStockProducts:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockItem"
+      required:
+        - totalProducts
+        - lowStockItems
+        - pendingReceipts
+        - pendingDeliveries
+        - internalTransfers
+        - recentMoves
+        - lowStockProducts

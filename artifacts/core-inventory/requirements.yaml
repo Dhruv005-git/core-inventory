@@ -1,0 +1,19 @@
+packages:
+  "recharts": "For dashboard data visualization"
+  "date-fns": "For date formatting"
+  "framer-motion": "For page transitions and micro-interactions"
+  "react-hook-form": "For robust form state management"
+  "@hookform/resolvers": "For Zod schema validation in forms"
+  "clsx": "For conditional class names"
+  "tailwind-merge": "For merging tailwind classes safely"
+  "lucide-react": "For beautiful consistent icons"
+
+images:
+  - path: "artifacts/core-inventory/public/images/auth-bg.png"
+    description: "A dark, premium, abstract geometric background with deep indigo and slate tones, suitable for an enterprise software login page. Subtle glowing lines."
+    aspect_ratio: "16:9"
+
+notes:
+  - Using generated React Query hooks from @workspace/api-client-react.
+  - Intercepting global fetch in App.tsx to inject JWT token automatically.
+  - Implementing full MERN CRUD flows for all inventory entities.
